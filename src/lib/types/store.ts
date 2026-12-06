@@ -39,6 +39,7 @@ export interface ProductListItem {
   images: ProductImage[];
   category: CategoryBasic | null;
   brand: BrandBasic | null;
+  _count?: { colors: number };
 }
 
 export interface CategoryWithChildren {

@@ -217,6 +217,7 @@ export default function InvoicePage() {
                 <td className="py-3 text-sm text-gray-500">{idx + 1}</td>
                 <td className="py-3">
                   <p className="text-sm font-medium text-gray-900">{item.productName}</p>
+                  {item.color && <p className="text-xs text-gray-500">اللون: {item.color}</p>}
                 </td>
                 <td className="py-3 text-center text-sm text-gray-700">{item.quantity}</td>
                 <td className="py-3 text-left text-sm text-gray-700">

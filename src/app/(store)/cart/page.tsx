@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 interface CartItem {
   id: string;
   quantity: number;
+  color: string | null;
   product: {
     id: string;
     name: string;
@@ -20,6 +21,7 @@ interface CartItem {
     price: number | string;
     stock: number;
     images: { url: string; alt: string | null }[];
+    colors: { name: string; hex: string; imageUrl: string | null }[];
     category?: { id: string; name: string; slug: string } | null;
   };
   variant: {
@@ -241,13 +243,15 @@ export default function CartPage() {
             const itemPrice = item.variant
               ? (typeof item.variant.price === 'string' ? parseFloat(item.variant.price) : item.variant.price)
               : (typeof item.product.price === 'string' ? parseFloat(item.product.price) : item.product.price);
+            const color = item.product.colors?.find(c => c.name === item.color);
+            const imageUrl = color?.imageUrl || item.product.images?.[0]?.url;
 
             return (
               <div key={item.id} className="flex gap-4 p-4 bg-card rounded-xl border border-border">
                 {/* Image */}
                 <Link href={`/products/${item.product.slug}`} className="w-20 h-20 rounded-lg bg-muted flex-shrink-0 overflow-hidden">
-                  {item.product.images?.[0] ? (
-                    <img src={item.product.images[0].url} alt={item.product.images[0].alt || ''} className="w-full h-full object-contain p-2" />
+                  {imageUrl ? (
+                    <img src={imageUrl} alt={item.product.images?.[0]?.alt || ''} className="w-full h-full object-contain p-2" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-2xl opacity-30">📦</div>
                   )}
@@ -260,6 +264,19 @@ export default function CartPage() {
                   </Link>
                   {item.variant && (
                     <p className="text-xs text-muted-foreground mt-0.5">{item.variant.name}</p>
+                  )}
+                  {item.color ? (
+                    <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                      {color && (
+                        <span className="w-3 h-3 rounded-full border border-black/10 dark:border-white/20" style={{ backgroundColor: color.hex }} />
+                      )}
+                      اللون: {item.color}
+                    </p>
+                  ) : (item.product.colors?.length ?? 0) > 1 && (
+                    <p className="text-xs text-red-500 mt-0.5">
+                      لم يتم اختيار اللون — احذف المنتج ثم أضفه من{' '}
+                      <Link href={`/products/${item.product.slug}`} className="underline">صفحة المنتج</Link>
+                    </p>
                   )}
                   <p className="text-sm font-bold text-primary mt-1">{formatPrice(itemPrice)} د.ع</p>
 

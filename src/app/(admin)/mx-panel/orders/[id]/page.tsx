@@ -328,7 +328,10 @@ export default function OrderDetailPage() {
                 <tbody>
                   {order.items.map((item) => (
                     <tr key={item.id} className="border-b border-border last:border-0">
-                      <td className="px-4 py-3 font-medium text-foreground">{item.productName}</td>
+                      <td className="px-4 py-3 font-medium text-foreground">
+                        {item.productName}
+                        {item.color && <p className="text-xs font-normal text-muted-foreground mt-0.5">اللون: {item.color}</p>}
+                      </td>
                       <td className="px-4 py-3 text-center text-foreground">{item.quantity}</td>
                       <td className="px-4 py-3 text-foreground">{formatPrice(item.price)} د.ع</td>
                       <td className="px-4 py-3 font-medium text-foreground">{formatPrice(item.totalPrice)} د.ع</td>

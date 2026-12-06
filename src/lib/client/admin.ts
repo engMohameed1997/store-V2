@@ -61,6 +61,13 @@ export interface ProductSpecInput {
   position: number;
 }
 
+export interface ProductColorInput {
+  name: string;
+  hex: string;
+  imageUrl?: string;
+  position: number;
+}
+
 export interface CreateProductInput {
   name: string;
   nameAr?: string;
@@ -83,6 +90,7 @@ export interface CreateProductInput {
   metaTitle?: string;
   metaDescription?: string;
   images?: ProductImageInput[];
+  colors?: ProductColorInput[];
   specs?: ProductSpecInput[];
 }
 
@@ -119,6 +127,7 @@ export interface AdminOrderItem {
   id: string;
   productId: string;
   productName: string;
+  color?: string | null;
   quantity: number;
   price: number | string;
   totalPrice: number | string;

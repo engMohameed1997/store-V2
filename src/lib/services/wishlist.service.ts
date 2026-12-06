@@ -13,6 +13,7 @@ const WISHLIST_INCLUDE = {
       stock: true,
       isActive: true,
       images: { where: { isPrimary: true }, take: 1 },
+      _count: { select: { colors: true } },
     },
   },
 };

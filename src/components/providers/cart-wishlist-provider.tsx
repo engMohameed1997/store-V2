@@ -18,6 +18,7 @@ import { currentPath, withNext } from "@/lib/utils/safe-next";
 interface CartItem {
   id: string;
   quantity: number;
+  color: string | null;
   product: {
     id: string;
     name: string;
@@ -51,6 +52,7 @@ interface WishlistItem {
     stock: number;
     images: { url: string; alt: string | null }[];
     brand: { name: string } | null;
+    _count?: { colors: number };
   };
 }
 
@@ -61,7 +63,7 @@ interface CartWishlistContextValue {
   wishlistCount: number;
   isLoading: boolean;
   isInWishlist: (productId: string) => boolean;
-  addToCart: (productId: string, quantity?: number, variantId?: string) => Promise<boolean>;
+  addToCart: (productId: string, quantity?: number, variantId?: string, color?: string) => Promise<boolean>;
   removeItemFromCart: (itemId: string) => Promise<boolean>;
   updateCartItemQuantity: (itemId: string, quantity: number) => Promise<boolean>;
   toggleWishlist: (productId: string) => Promise<boolean>;
@@ -133,7 +135,7 @@ export function CartWishlistProvider({ children }: { children: ReactNode }) {
   );
 
   const addToCart = useCallback(
-    async (productId: string, quantity = 1, variantId?: string) => {
+    async (productId: string, quantity = 1, variantId?: string, color?: string) => {
       if (!isAuthenticated) {
         router.push(withNext("/login", currentPath()));
         return false;
@@ -141,7 +143,7 @@ export function CartWishlistProvider({ children }: { children: ReactNode }) {
 
       const res = await postJson<unknown>(
         "/api/v1/cart",
-        { productId, quantity, variantId }
+        { productId, quantity, variantId, color }
       );
 
       if (res.success) {

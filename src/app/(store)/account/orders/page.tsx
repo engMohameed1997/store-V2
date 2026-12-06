@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/utils/format';
 interface OrderItem {
   id: string;
   productName: string;
+  color: string | null;
   quantity: number;
   price: number | string;
   totalPrice: number | string;
@@ -104,7 +105,7 @@ export default function OrdersPage() {
                 {/* Items summary */}
                 <div className="text-sm text-muted-foreground mb-3">
                   {order.items?.slice(0, 2).map(item => (
-                    <p key={item.id} className="truncate">{item.productName} × {item.quantity}</p>
+                    <p key={item.id} className="truncate">{item.productName}{item.color && ` (${item.color})`} × {item.quantity}</p>
                   ))}
                   {order.items && order.items.length > 2 && (
                     <p className="text-xs">و {order.items.length - 2} منتجات أخرى</p>

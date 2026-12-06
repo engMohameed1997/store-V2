@@ -4,6 +4,7 @@ import type { CreateOrderInput, CancelOrderInput, UpdateOrderStatusInput } from 
 import { MAX_PAGINATION_LIMIT } from "@/lib/constants/pagination";
 import crypto from "crypto";
 import { WarrantyService } from "./warranty.service";
+import { resolveColor } from "./cart.service";
 import { TelegramService } from "./telegram.service";
 import { logger } from "@/lib/logger";
 import { ORDER_ADDRESS_USER_VIEW, ORDER_ADDRESS_ADMIN_VIEW } from "@/lib/selects/order.select";
@@ -87,6 +88,7 @@ export class OrderService {
                   isActive: true,
                   deletedAt: true,
                   images: { where: { isPrimary: true }, take: 1 },
+                  colors: { select: { name: true }, orderBy: { position: "asc" } },
                   category: { select: { id: true, name: true, slug: true } },
                 },
               },
@@ -154,6 +156,19 @@ export class OrderService {
           price = Number(freshProduct.price);
         }
 
+        // Colors may have changed since the item was added; re-check the choice.
+        let color: string | null;
+        try {
+          color = resolveColor(
+            item.product.colors.map((c: { name: string }) => c.name),
+            item.color
+          );
+        } catch {
+          throw Errors.badRequest(
+            `يرجى اختيار لون "${item.product.name}": احذفه من السلة ثم أضفه مجدداً مع اختيار اللون`
+          );
+        }
+
         const total = price * item.quantity;
         subtotal += total;
 
@@ -162,6 +177,7 @@ export class OrderService {
           variantId: item.variant?.id,
           productName: item.product.name,
           variantName: item.variant?.name,
+          color,
           sku: item.variant?.sku || freshProduct.sku,
           price,
           quantity: item.quantity,

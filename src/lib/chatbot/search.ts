@@ -246,6 +246,7 @@ export async function getProductDetail(idOrSlug: string) {
       avgRating: true,
       reviewCount: true,
       specs: { select: { key: true, value: true }, orderBy: { position: "asc" }, take: 20 },
+      colors: { select: { name: true }, orderBy: { position: "asc" } },
     },
   });
   const description = stripHtml(extra?.descriptionAr || extra?.description || "");
@@ -255,6 +256,7 @@ export async function getProductDetail(idOrSlug: string) {
     details: {
       description: description.slice(0, 600),
       specs: extra?.specs ?? [],
+      colors: extra?.colors.map((c) => c.name) ?? [],
       avgRating: extra ? Number(extra.avgRating) : 0,
       reviewCount: extra?.reviewCount ?? 0,
     },

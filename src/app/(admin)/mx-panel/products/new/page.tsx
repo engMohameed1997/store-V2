@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAdminClient } from '@/hooks/use-admin-client';
 import { uploadFile } from '@/lib/client/api';
+import ProductColorsEditor, { colorsPayload, type ColorInput } from '@/components/admin/product-colors-editor';
 import type { AdminCategory, AdminBrand, AdminBranch, CreateProductInput } from '@/lib/client/admin';
 
 interface ImageInput {
@@ -68,6 +69,7 @@ export default function NewProductPage() {
   });
 
   const [images, setImages] = useState<ImageInput[]>([]);
+  const [colors, setColors] = useState<ColorInput[]>([]);
   const [specs, setSpecs] = useState<SpecInput[]>([]);
 
   useEffect(() => {
@@ -151,6 +153,12 @@ export default function NewProductPage() {
       return;
     }
 
+    const colorResult = colorsPayload(colors);
+    if ('error' in colorResult) {
+      setError(colorResult.error);
+      return;
+    }
+
     setSubmitting(true);
     setError('');
 
@@ -181,6 +189,8 @@ export default function NewProductPage() {
           isPrimary: img.isPrimary,
         }));
       }
+
+      payload.colors = colorResult.colors;
 
       // Optional numeric fields
       if (formData.costPrice) payload.costPrice = Number(formData.costPrice);
@@ -354,7 +364,9 @@ export default function NewProductPage() {
           <h2 className="font-bold text-foreground mb-4">التسعير والمخزون</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">السعر الأصلي *</label>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                {discountType === 'none' ? 'السعر *' : 'السعر قبل الخصم *'}
+              </label>
               <input
                 type="number"
                 value={originalPrice}
@@ -618,6 +630,13 @@ export default function NewProductPage() {
             </div>
           )}
         </section>
+
+        {/* Colors */}
+        <ProductColorsEditor
+          colors={colors}
+          onChange={setColors}
+          imageUrls={images.map((img) => img.url).filter(Boolean)}
+        />
 
         {/* Specs */}
         <section className="bg-card border border-border rounded-2xl p-5">

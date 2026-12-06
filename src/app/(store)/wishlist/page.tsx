@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Heart, Trash2, ShoppingCart } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useCartWishlist } from '@/components/providers/cart-wishlist-provider';
@@ -9,6 +10,7 @@ import { formatPrice } from '@/lib/utils/format';
 export default function WishlistPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { wishlist, toggleWishlist, addToCart, isLoading: providerLoading } = useCartWishlist();
+  const router = useRouter();
 
   const loading = authLoading || providerLoading;
 
@@ -59,6 +61,7 @@ export default function WishlistPage() {
           const compareAt = item.product.compareAtPrice
             ? (typeof item.product.compareAtPrice === 'string' ? parseFloat(item.product.compareAtPrice) : item.product.compareAtPrice)
             : null;
+          const hasColorChoice = (item.product._count?.colors ?? 0) > 1;
 
           return (
             <div key={item.id} className="bg-card rounded-xl border border-border p-4 group">
@@ -92,12 +95,16 @@ export default function WishlistPage() {
               {/* Actions */}
               <div className="flex gap-2">
                 <button
-                  onClick={() => addToCart(item.product.id)}
+                  onClick={() =>
+                    hasColorChoice
+                      ? router.push(`/products/${item.product.slug}`)
+                      : addToCart(item.product.id)
+                  }
                   disabled={item.product.stock === 0}
                   className="flex-1 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-primary/90 transition disabled:opacity-50"
                 >
                   <ShoppingCart size={14} />
-                  {item.product.stock === 0 ? 'نفذ' : 'أضف للسلة'}
+                  {item.product.stock === 0 ? 'نفذ' : hasColorChoice ? 'اختر اللون' : 'أضف للسلة'}
                 </button>
                 <button
                   onClick={() => toggleWishlist(item.product.id)}

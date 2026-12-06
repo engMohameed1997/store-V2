@@ -12,6 +12,7 @@ const VIEW_DEDUP_TTL_SEC = 60 * 60; // 1 hour
 
 const PRODUCT_INCLUDE = {
   images: { orderBy: { position: "asc" as const } },
+  colors: { orderBy: { position: "asc" as const } },
   specs: { orderBy: { position: "asc" as const } },
   variants: {
     include: { attributes: { include: { option: true } } },
@@ -45,6 +46,7 @@ const PRODUCT_PUBLIC_SELECT = {
   warrantyCoverage: true,
   createdAt: true,
   images: { orderBy: { position: "asc" as const } },
+  colors: { orderBy: { position: "asc" as const } },
   specs: { orderBy: { position: "asc" as const } },
   variants: {
     include: { attributes: { include: { option: true } } },
@@ -71,7 +73,20 @@ const PRODUCT_LIST_SELECT = {
   images: { where: { isPrimary: true }, take: 1 },
   category: { select: { id: true, name: true, slug: true, nameAr: true } },
   brand: { select: { id: true, name: true, slug: true, nameAr: true } },
+  _count: { select: { colors: true } },
 };
+
+type ColorInput = NonNullable<CreateProductInput["colors"]>[number];
+
+/** Colors ready to store; a color keeps its image only if the product has that image. */
+function colorRows(colors: ColorInput[], imageUrls: string[]) {
+  return colors.map((c, i) => ({
+    name: sanitizeString(c.name),
+    hex: c.hex.toUpperCase(),
+    imageUrl: c.imageUrl && imageUrls.includes(c.imageUrl) ? c.imageUrl : null,
+    position: i,
+  }));
+}
 
 /** A suffix no other product uses, so it identifies this product's links. */
 async function uniqueSlugSuffix(): Promise<string> {
@@ -352,7 +367,10 @@ export class ProductService {
 
     const sku = await generateUniqueSku();
 
-    const { images, specs, variants, branchId, ...productData } = sanitizedInput;
+    const { images, colors, specs, variants, branchId, ...productData } = sanitizedInput;
+    const colorData = colors?.length
+      ? colorRows(colors, images?.map((img) => img.url) ?? [])
+      : undefined;
 
     // ── Use transaction so product + branch inventory are atomic ──────────
     const product = await db.$transaction(async (tx) => {
@@ -362,6 +380,7 @@ export class ProductService {
           slug: finalSlug,
           sku,
           images: images ? { createMany: { data: images } } : undefined,
+          colors: colorData ? { createMany: { data: colorData } } : undefined,
           specs: specs ? { createMany: { data: specs } } : undefined,
           variants: variants
             ? {
@@ -423,7 +442,7 @@ export class ProductService {
       descriptionAr: input.descriptionAr ? sanitizeString(input.descriptionAr) : undefined,
       metaTitle: input.metaTitle ? sanitizeString(input.metaTitle) : undefined,
       metaDescription: input.metaDescription ? sanitizeString(input.metaDescription) : undefined,
-      warrantyCoverage: input.warrantyCoverage ? sanitizeString(input.warrantyCoverage) : undefined,
+      warrantyCoverage: input.warrantyCoverage ? sanitizeString(input.warrantyCoverage) : input.warrantyCoverage,
       images: input.images?.map((img) => ({
         ...img,
         alt: img.alt ? sanitizeString(img.alt) : undefined,
@@ -466,7 +485,14 @@ export class ProductService {
       if (!brand) throw Errors.notFound("Brand");
     }
 
-    const { images, specs, variants, branchId, ...productData } = sanitizedInput;
+    const { images, colors, specs, variants, branchId, ...productData } = sanitizedInput;
+    let colorData: ReturnType<typeof colorRows> | undefined;
+    if (colors) {
+      const imageUrls = images
+        ? images.map((img) => img.url)
+        : (await db.productImage.findMany({ where: { productId: id }, select: { url: true } })).map((img) => img.url);
+      colorData = colorRows(colors, imageUrls);
+    }
 
     // The slug follows the name and brand; keeping its suffix lets old links redirect.
     let slugData = {};
@@ -494,6 +520,15 @@ export class ProductService {
       if (images) {
         await tx.productImage.deleteMany({ where: { productId: id } });
       }
+      if (colorData) {
+        await tx.productColor.deleteMany({ where: { productId: id } });
+      } else if (images) {
+        // Colors were left as they are, so drop links to images that were removed.
+        await tx.productColor.updateMany({
+          where: { productId: id, imageUrl: { notIn: images.map((img) => img.url) } },
+          data: { imageUrl: null },
+        });
+      }
       if (specs) {
         await tx.productSpec.deleteMany({ where: { productId: id } });
       }
@@ -511,6 +546,7 @@ export class ProductService {
           ...cleanProductData,
           ...slugData,
           images: images ? { createMany: { data: images } } : undefined,
+          colors: colorData?.length ? { createMany: { data: colorData } } : undefined,
           specs: specs ? { createMany: { data: specs } } : undefined,
           variants: variants
             ? {

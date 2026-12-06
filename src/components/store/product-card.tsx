@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { ShoppingCart, Heart, Star, Eye, Loader2 } from 'lucide-react';
 import type { ProductListItem } from '@/lib/types/store';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { useCartWishlist } from '@/components/providers/cart-wishlist-provider';
 import { formatPrice } from '@/lib/utils/format';
 
@@ -31,9 +33,15 @@ export default function ProductCard({ product }: Props) {
   const { addToCart, toggleWishlist, isInWishlist } = useCartWishlist();
   const [addingToCart, setAddingToCart] = useState(false);
   const inWishlist = isInWishlist(product.id);
+  const router = useRouter();
 
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
+    if ((product._count?.colors ?? 0) > 1) {
+      toast.info('اختر اللون أولاً');
+      router.push(`/products/${product.slug}`);
+      return;
+    }
     setAddingToCart(true);
     await addToCart(product.id, 1);
     setAddingToCart(false);

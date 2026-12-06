@@ -1,12 +1,20 @@
 import { z } from "zod";
 
+const uploadedImageUrl = z
+  .string()
+  .regex(
+    /^(\/uploads\/[a-zA-Z0-9_-]+\/[a-f0-9-]{36}\.(jpg|jpeg|png|webp)|\/minio\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/[a-f0-9-]{36}\.(jpg|jpeg|png|webp))$/i,
+    "Image must be uploaded via the /api/v1/uploads endpoint first"
+  );
+
 const productBaseSchema = z.object({
   name: z.string().min(2).max(255),
   nameAr: z.string().min(2).max(255).optional(),
   description: z.string().max(5000).optional(),
   descriptionAr: z.string().max(5000).optional(),
   price: z.number().positive("Price must be positive"),
-  compareAtPrice: z.number().positive().optional(),
+  // null removes the discount when editing a product.
+  compareAtPrice: z.number().positive().nullish(),
   costPrice: z.number().positive().optional(),
   stock: z.number().int().min(0).default(0),
   lowStockThreshold: z.number().int().min(0).default(5),
@@ -14,9 +22,10 @@ const productBaseSchema = z.object({
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   isDigital: z.boolean().default(false),
-  warrantyDuration: z.number().int().min(1).optional(),
-  warrantyUnit: z.enum(["DAYS", "MONTHS", "YEARS"]).optional(),
-  warrantyCoverage: z.string().max(1000).optional(),
+  // null clears the warranty when editing a product.
+  warrantyDuration: z.number().int().min(1).nullish(),
+  warrantyUnit: z.enum(["DAYS", "MONTHS", "YEARS"]).nullish(),
+  warrantyCoverage: z.string().max(1000).nullish(),
   categoryId: z.string().cuid().optional(),
   brandId: z.string().cuid().optional(),
   branchId: z.string().cuid().optional(),
@@ -25,18 +34,24 @@ const productBaseSchema = z.object({
   images: z
     .array(
       z.object({
-        url: z
-          .string()
-          .regex(
-            /^(\/uploads\/[a-zA-Z0-9_-]+\/[a-f0-9-]{36}\.(jpg|jpeg|png|webp)|\/minio\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/[a-f0-9-]{36}\.(jpg|jpeg|png|webp))$/i,
-            "Image must be uploaded via the /api/v1/uploads endpoint first"
-          ),
+        url: uploadedImageUrl,
         alt: z.string().max(255).optional(),
         position: z.number().int().min(0).default(0),
         isPrimary: z.boolean().default(false),
       })
     )
     .max(20, "Maximum 20 images allowed")
+    .optional(),
+  colors: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(50),
+        hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color must be a hex value like #1A2B3C"),
+        imageUrl: uploadedImageUrl.nullish().transform((v) => v ?? undefined),
+        position: z.number().int().min(0).default(0),
+      })
+    )
+    .max(20, "Maximum 20 colors allowed")
     .optional(),
   specs: z
     .array(
@@ -66,7 +81,7 @@ const productBaseSchema = z.object({
 export const createProductSchema = productBaseSchema
   .refine(
     (data) =>
-      data.compareAtPrice === undefined ||
+      data.compareAtPrice == null ||
       data.price === undefined ||
       data.compareAtPrice > data.price,
     { message: "compareAtPrice must be greater than price", path: ["compareAtPrice"] }
@@ -94,12 +109,18 @@ export const createProductSchema = productBaseSchema
       !data.images ||
       data.images.filter((img) => img.isPrimary).length <= 1,
     { message: "Only one image can be marked as primary", path: ["images"] }
+  )
+  .refine(
+    (data) =>
+      !data.colors ||
+      new Set(data.colors.map((c) => c.name.toLowerCase())).size === data.colors.length,
+    { message: "Color names must be unique", path: ["colors"] }
   );
 
 export const updateProductSchema = productBaseSchema.partial()
   .refine(
     (data) =>
-      data.compareAtPrice === undefined ||
+      data.compareAtPrice == null ||
       data.price === undefined ||
       data.compareAtPrice > data.price,
     { message: "compareAtPrice must be greater than price", path: ["compareAtPrice"] }
@@ -127,6 +148,12 @@ export const updateProductSchema = productBaseSchema.partial()
       !data.images ||
       data.images.filter((img) => img.isPrimary).length <= 1,
     { message: "Only one image can be marked as primary", path: ["images"] }
+  )
+  .refine(
+    (data) =>
+      !data.colors ||
+      new Set(data.colors.map((c) => c.name.toLowerCase())).size === data.colors.length,
+    { message: "Color names must be unique", path: ["colors"] }
   );
 
 export const productSearchSchema = z.object({

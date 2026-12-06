@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAdminClient } from '@/hooks/use-admin-client';
 import { uploadFile } from '@/lib/client/api';
+import ProductColorsEditor, { colorsPayload, type ColorInput } from '@/components/admin/product-colors-editor';
 import type { AdminCategory, AdminBrand, AdminBranch, UpdateProductInput } from '@/lib/client/admin';
 
 interface ImageInput {
@@ -72,6 +73,7 @@ export default function EditProductPage() {
   });
 
   const [images, setImages] = useState<ImageInput[]>([]);
+  const [colors, setColors] = useState<ColorInput[]>([]);
   const [specs, setSpecs] = useState<SpecInput[]>([]);
 
   useEffect(() => {
@@ -115,10 +117,17 @@ export default function EditProductPage() {
         // Load pricing
         if (p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price)) {
           setOriginalPrice(String(p.compareAtPrice));
-          setDiscountType('percentage');
           const diff = Number(p.compareAtPrice) - Number(p.price);
-          const pct = Math.round((diff / Number(p.compareAtPrice)) * 100);
-          setDiscountValue(String(pct));
+          const pct = (diff / Number(p.compareAtPrice)) * 100;
+          // A whole percentage reloads as one; anything else as the exact amount,
+          // so saving the form never shifts the price by rounding.
+          if (Math.abs(pct - Math.round(pct)) < 0.001) {
+            setDiscountType('percentage');
+            setDiscountValue(String(Math.round(pct)));
+          } else {
+            setDiscountType('amount');
+            setDiscountValue(String(Number(diff.toFixed(2))));
+          }
         } else {
           setOriginalPrice(String(p.price || ''));
           setDiscountType('none');
@@ -164,6 +173,16 @@ export default function EditProductPage() {
             };
           });
           setImages(loadedImages);
+        }
+
+        if (Array.isArray(p.colors)) {
+          setColors(
+            (p.colors as Array<Record<string, unknown>>).map((c) => ({
+              name: (c.name as string) || '',
+              hex: (c.hex as string) || '#000000',
+              imageUrl: (c.imageUrl as string) || '',
+            }))
+          );
         }
 
         // Load specs
@@ -238,6 +257,12 @@ export default function EditProductPage() {
       return;
     }
 
+    const colorResult = colorsPayload(colors);
+    if ('error' in colorResult) {
+      setError(colorResult.error);
+      return;
+    }
+
     setSubmitting(true);
     setError('');
 
@@ -248,7 +273,7 @@ export default function EditProductPage() {
         description: formData.description.trim() || undefined,
         descriptionAr: formData.descriptionAr.trim() || undefined,
         price,
-        compareAtPrice,
+        compareAtPrice: compareAtPrice ?? null,
         stock: Number(formData.stock) || 0,
         isActive: formData.isActive,
         isFeatured: formData.isFeatured,
@@ -281,6 +306,8 @@ export default function EditProductPage() {
       } else {
         payload.images = [];
       }
+
+      payload.colors = colorResult.colors;
 
       // Optional numeric fields
       if (formData.costPrice) payload.costPrice = Number(formData.costPrice);
@@ -455,7 +482,9 @@ export default function EditProductPage() {
           <h2 className="font-bold text-foreground mb-4">التسعير والمخزون</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">السعر الأصلي *</label>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                {discountType === 'none' ? 'السعر *' : 'السعر قبل الخصم *'}
+              </label>
               <input
                 type="number"
                 value={originalPrice}
@@ -719,6 +748,13 @@ export default function EditProductPage() {
             </div>
           )}
         </section>
+
+        {/* Colors */}
+        <ProductColorsEditor
+          colors={colors}
+          onChange={setColors}
+          imageUrls={images.map((img) => img.url).filter(Boolean)}
+        />
 
         {/* Specs */}
         <section className="bg-card border border-border rounded-2xl p-5">

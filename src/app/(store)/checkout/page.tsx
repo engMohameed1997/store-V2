@@ -24,6 +24,7 @@ interface Address {
 interface CartItem {
   id: string;
   quantity: number;
+  color: string | null;
   product: {
     id: string;
     name: string;
@@ -387,7 +388,7 @@ export default function CheckoutPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs text-foreground line-clamp-1">{item.product.nameAr || item.product.name}</p>
-                        <p className="text-xs text-muted-foreground">×{item.quantity}</p>
+                        <p className="text-xs text-muted-foreground">×{item.quantity}{item.color && ` · ${item.color}`}</p>
                       </div>
                       <span className="text-xs font-medium text-foreground whitespace-nowrap">{formatPrice(p * item.quantity)}</span>
                     </div>

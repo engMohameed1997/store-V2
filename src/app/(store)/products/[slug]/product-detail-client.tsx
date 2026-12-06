@@ -16,6 +16,13 @@ interface ProductImage {
   isPrimary: boolean;
 }
 
+interface ProductColor {
+  id: string;
+  name: string;
+  hex: string;
+  imageUrl: string | null;
+}
+
 interface ProductSpec {
   id: string;
   key: string;
@@ -49,6 +56,7 @@ interface ProductDetail {
   warrantyUnit: string | null;
   warrantyCoverage: string | null;
   images: ProductImage[];
+  colors: ProductColor[];
   specs: ProductSpec[];
   variants: ProductVariant[];
   category: { id: string; name: string; slug: string; nameAr?: string | null } | null;
@@ -65,6 +73,30 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
     product.variants.length > 0 ? product.variants[0].id : null
   );
   const [addingToCart, setAddingToCart] = useState(false);
+  const [selectedColor, setSelectedColor] = useState<string | null>(
+    product.colors.length === 1 ? product.colors[0].name : null
+  );
+  const [colorMissing, setColorMissing] = useState(false);
+
+  const selectColor = (color: ProductColor) => {
+    setSelectedColor(color.name);
+    setColorMissing(false);
+    const imageIndex = color.imageUrl ? product.images.findIndex(img => img.url === color.imageUrl) : -1;
+    if (imageIndex >= 0) setSelectedImage(imageIndex);
+  };
+
+  // Picking a color's photo picks that color too.
+  const selectImage = (index: number) => {
+    setSelectedImage(index);
+    const current = product.colors.find(c => c.name === selectedColor);
+    const url = product.images[index]?.url;
+    if (current?.imageUrl === url) return;
+    const linked = product.colors.find(c => c.imageUrl === url);
+    if (linked) {
+      setSelectedColor(linked.name);
+      setColorMissing(false);
+    }
+  };
 
   // Keyboard navigation for the image slider
   useEffect(() => {
@@ -95,7 +127,8 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
   const inWishlist = isInWishlist(product.id);
   const inCart = cart?.items?.some(item =>
     item.product.id === product.id &&
-    (selectedVariant ? item.variant?.id === selectedVariant : !item.variant)
+    (selectedVariant ? item.variant?.id === selectedVariant : !item.variant) &&
+    (item.color ?? null) === selectedColor
   ) ?? false;
 
   const handleAddToCart = async () => {
@@ -107,8 +140,14 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
       router.push('/cart');
       return;
     }
+    if (product.colors.length > 1 && !selectedColor) {
+      setColorMissing(true);
+      toast.error('يرجى اختيار اللون أولاً');
+      document.getElementById('color-picker')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     setAddingToCart(true);
-    const success = await addToCart(product.id, quantity, selectedVariant || undefined);
+    const success = await addToCart(product.id, quantity, selectedVariant || undefined, selectedColor || undefined);
     setAddingToCart(false);
     if (!success && !isAuthenticated) return;
   };
@@ -200,7 +239,7 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
               {product.images.map((img, i) => (
                 <button
                   key={img.id}
-                  onClick={() => setSelectedImage(i)}
+                  onClick={() => selectImage(i)}
                   className={`w-16 h-16 rounded-lg border-2 overflow-hidden flex-shrink-0 transition ${
                     i === selectedImage ? 'border-primary' : 'border-border hover:border-primary/50'
                   }`}
@@ -247,6 +286,47 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
               <span className="text-lg text-muted-foreground line-through mr-2">{formatPrice(compareAtPrice)}</span>
             )}
           </div>
+
+          {/* Colors */}
+          {product.colors.length > 0 && (
+            <div id="color-picker" className="mb-6">
+              <p className="text-sm font-semibold text-foreground mb-2">
+                اللون:{' '}
+                {selectedColor ? (
+                  <span className="font-normal text-muted-foreground">{selectedColor}</span>
+                ) : (
+                  <span className={`font-normal ${colorMissing ? 'text-red-500' : 'text-muted-foreground'}`}>
+                    اختر اللون
+                  </span>
+                )}
+              </p>
+              <div className={`flex flex-wrap gap-2 ${colorMissing ? 'p-2 -m-2 rounded-xl ring-2 ring-red-500/60' : ''}`}>
+                {product.colors.map(color => {
+                  const active = selectedColor === color.name;
+                  return (
+                    <button
+                      key={color.id}
+                      type="button"
+                      onClick={() => selectColor(color)}
+                      aria-pressed={active}
+                      title={color.name}
+                      className={`flex items-center gap-2 ps-1.5 pe-3 py-1.5 rounded-full border text-sm font-medium transition ${
+                        active
+                          ? 'border-primary bg-primary/5 text-primary ring-1 ring-primary'
+                          : 'border-border text-foreground hover:border-primary/50'
+                      }`}
+                    >
+                      <span
+                        className="w-6 h-6 rounded-full border border-black/10 dark:border-white/20 shrink-0"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                      {color.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Variants */}
           {product.variants.length > 0 && (

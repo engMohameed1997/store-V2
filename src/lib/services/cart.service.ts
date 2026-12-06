@@ -16,6 +16,7 @@ const CART_INCLUDE = {
           stock: true,
           isActive: true,
           images: { where: { isPrimary: true }, take: 1 },
+          colors: { select: { name: true, hex: true, imageUrl: true }, orderBy: { position: "asc" as const } },
           category: { select: { id: true, name: true, slug: true } },
         },
       },
@@ -34,6 +35,19 @@ const CART_INCLUDE = {
 };
 
 const MAX_CART_ITEMS = 50;
+
+/**
+ * The color a cart line is stored with: required when the product comes in
+ * several colors, implied when it has one, and dropped when it has none.
+ */
+export function resolveColor(colorNames: string[], requested?: string | null): string | null {
+  if (colorNames.length === 0) return null;
+  if (colorNames.length === 1 && !requested) return colorNames[0];
+  if (!requested) throw Errors.badRequest("يرجى اختيار اللون");
+  const match = colorNames.find((name) => name.toLowerCase() === requested.toLowerCase());
+  if (!match) throw Errors.badRequest("اللون المختار غير متوفر لهذا المنتج");
+  return match;
+}
 const MAX_QUANTITY_PER_ITEM = 100;
 
 export class CartService {
@@ -69,10 +83,19 @@ export class CartService {
   static async addItem(userId: string, input: AddToCartInput) {
     const product = await db.product.findUnique({
       where: { id: input.productId, isActive: true, deletedAt: null },
-      select: { id: true, name: true, stock: true, slug: true, nameAr: true },
+      select: {
+        id: true,
+        name: true,
+        stock: true,
+        slug: true,
+        nameAr: true,
+        colors: { select: { name: true }, orderBy: { position: "asc" } },
+      },
     });
 
     if (!product) throw Errors.notFound("Product");
+
+    const color = resolveColor(product.colors.map((c) => c.name), input.color);
 
     let availableStock = product.stock;
     if (input.variantId) {
@@ -103,6 +126,7 @@ export class CartService {
         cartId: cart.id,
         productId: input.productId,
         variantId: input.variantId ?? null,
+        color,
       },
     });
 
@@ -132,6 +156,7 @@ export class CartService {
           cartId: cart.id,
           productId: input.productId,
           variantId: input.variantId,
+          color,
           quantity: input.quantity,
         },
       });

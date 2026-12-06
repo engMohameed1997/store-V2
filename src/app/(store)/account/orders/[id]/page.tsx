@@ -14,6 +14,7 @@ interface OrderItem {
   productName: string;
   productImage: string | null;
   variantName: string | null;
+  color: string | null;
   quantity: number;
   price: number | string;
   totalPrice: number | string;
@@ -154,6 +155,7 @@ export default function OrderDetailPage() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground line-clamp-1">{item.productName}</p>
                   {item.variantName && <p className="text-xs text-muted-foreground">{item.variantName}</p>}
+                  {item.color && <p className="text-xs text-muted-foreground">اللون: {item.color}</p>}
                   <p className="text-xs text-muted-foreground mt-0.5">الكمية: {item.quantity}</p>
                 </div>
                 <span className="text-sm font-bold text-foreground whitespace-nowrap">{formatPrice(item.totalPrice)} د.ع</span>
