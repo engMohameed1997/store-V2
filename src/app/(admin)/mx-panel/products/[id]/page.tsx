@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAdminClient } from '@/hooks/use-admin-client';
 import { uploadFile } from '@/lib/client/api';
+import { roundToThousand } from '@/lib/utils/format';
 import ProductColorsEditor, { colorsPayload, type ColorInput } from '@/components/admin/product-colors-editor';
 import type { AdminCategory, AdminBrand, AdminBranch, UpdateProductInput } from '@/lib/client/admin';
 
@@ -90,7 +91,7 @@ export default function EditProductPage() {
       const finalPrice = Math.max(0, orig * (1 - val / 100));
       setFormData((prev) => ({
         ...prev,
-        price: finalPrice.toFixed(2),
+        price: String(roundToThousand(finalPrice)),
         compareAtPrice: originalPrice,
       }));
     } else if (discountType === 'amount') {
@@ -98,7 +99,7 @@ export default function EditProductPage() {
       const finalPrice = Math.max(0, orig - val);
       setFormData((prev) => ({
         ...prev,
-        price: finalPrice.toFixed(2),
+        price: String(roundToThousand(finalPrice)),
         compareAtPrice: originalPrice,
       }));
     }
@@ -248,7 +249,7 @@ export default function EditProductPage() {
 
     const compareAtPrice = formData.compareAtPrice ? Number(formData.compareAtPrice) : undefined;
     if (compareAtPrice !== undefined && compareAtPrice <= price) {
-      setError('سعر المقارنة (السعر الأصلي قبل الخصم) يجب أن يكون أكبر من السعر النهائي');
+      setError('الخصم صغير جداً: بعد تقريب السعر لأقرب ألف لم يبقَ خصم. زد قيمة الخصم أو اختر "بدون خصم"');
       return;
     }
 
@@ -528,7 +529,7 @@ export default function EditProductPage() {
             )}
             {discountType !== 'none' && originalPrice && (
               <div className="sm:col-span-2 lg:col-span-3 p-3 bg-primary/5 rounded-xl border border-primary/10 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">السعر النهائي بعد الخصم:</span>
+                <span className="text-xs text-muted-foreground">السعر النهائي بعد الخصم (مقرّب لأقرب ألف):</span>
                 <span className="text-sm font-bold text-primary">{formData.price} د.ع</span>
               </div>
             )}
